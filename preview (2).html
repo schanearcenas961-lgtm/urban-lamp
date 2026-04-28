@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AdLaunch Hub - Full Structured Single File</title>
+
+<style>
+:root{
+  --bg:#0b1220;
+  --card:#1f2937;
+  --primary:#2563eb;
+}
+body{margin:0;font-family:Arial;background:var(--bg);color:white;}
+header{background:#111827;padding:15px;text-align:center;}
+.container{padding:20px;max-width:1100px;margin:auto;}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;}
+.card{background:var(--card);padding:15px;border-radius:10px;}
+input,select,button{
+  width:100%;padding:10px;margin:5px 0;border-radius:6px;border:none;
+}
+button{background:var(--primary);color:white;cursor:pointer;}
+.hidden{display:none;}
+.tag{font-size:12px;padding:3px 6px;border-radius:4px;}
+.pending{background:orange;}
+.approved{background:green;}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>🚀 AdLaunch Hub</h2>
+<p>Structured Single File SaaS Simulation</p>
+</header>
+
+<div class="container">
+
+<!-- AUTH -->
+<section id="auth">
+<h3>Login</h3>
+<div class="card">
+<input id="username" placeholder="Username"/>
+<select id="role">
+<option value="buyer">Buyer</option>
+<option value="seller">Seller</option>
+<option value="admin">Admin</option>
+</select>
+<button id="loginBtn">Enter</button>
+</div>
+</section>
+
+<!-- APP -->
+<section id="app" class="hidden">
+
+<h3>Welcome <span id="userInfo"></span></h3>
+
+<!-- SELLER -->
+<section id="sellerSection" class="hidden">
+<h3>Create Listing</h3>
+<div class="card">
+<input id="title" placeholder="Title"/>
+<input id="price" type="number" placeholder="Price"/>
+<button id="createBtn">Submit Listing</button>
+</div>
+</section>
+
+<!-- ADMIN -->
+<section id="adminSection" class="hidden">
+<h3>Admin Panel</h3>
+<div id="adminList"></div>
+</section>
+
+<!-- MARKET -->
+<section>
+<h3>Marketplace</h3>
+<div id="market" class="grid"></div>
+</section>
+
+<!-- HISTORY -->
+<section>
+<h3>Purchase History</h3>
+<div id="history"></div>
+</section>
+
+</section>
+
+</div>
+
+<script>
+// ================= STATE =================
+const State = {
+  currentUser:null,
+  selected:null
+};
+
+// ================= STORAGE =================
+const Storage = {
+  get(key){ return JSON.parse(localStorage.getItem(key))||[]; },
+  set(key,data){ localStorage.setItem(key,JSON.stringify(data)); }
+};
+
+// ================= AUTH =================
+document.getElementById('loginBtn').onclick = () => {
+  const name = username.value.trim();
+  const role = document.getElementById('role').value;
+
+  if(!name) return alert("Enter username");
+
+  State.currentUser = {name,role};
+
+  auth.classList.add('hidden');
+  app.classList.remove('hidden');
+
+  userInfo.innerText = name + " ("+role+")";
+
+  if(role==="seller") sellerSection.classList.remove('hidden');
+  if(role==="admin") adminSection.classList.remove('hidden');
+
+  UI.loadAll();
+};
+
+// ================= LISTINGS =================
+document.getElementById('createBtn').onclick = () => {
+  const titleVal = title.value;
+  const priceVal = price.value;
+
+  if(!titleVal || !priceVal) return alert("Fill fields");
+
+  let listings = Storage.get('listings');
+
+  listings.push({
+    title:titleVal,
+    price:priceVal,
+    seller:State.currentUser.name,
+    status:"pending"
+  });
+
+  Storage.set('listings',listings);
+  UI.loadAll();
+};
+
+function approve(index){
+  let listings = Storage.get('listings');
+  listings[index].status="approved";
+  Storage.set('listings',listings);
+  UI.loadAll();
+}
+
+// ================= BUY =================
+function buy(index){
+  let listings = Storage.get('listings');
+  let item = listings[index];
+
+  let method = prompt("Payment: GCash / Card / PayPal");
+  if(!method) return;
+
+  let history = Storage.get('history');
+
+  history.push({
+    user:State.currentUser.name,
+    title:item.title,
+    price:item.price,
+    method
+  });
+
+  Storage.set('history',history);
+  UI.loadHistory();
+}
+
+// ================= UI =================
+const UI = {
+
+loadMarket(){
+  const marketEl = document.getElementById('market');
+  marketEl.innerHTML="";
+
+  Storage.get('listings').forEach((item,i)=>{
+    if(item.status==="approved"){
+      marketEl.innerHTML += `
+      <div class="card">
+        <h4>${item.title}</h4>
+        <p>$${item.price}</p>
+        <span class="tag approved">Approved</span>
+        <button onclick="buy(${i})">Buy</button>
+      </div>`;
+    }
+  });
+},
+
+loadAdmin(){
+  const adminEl = document.getElementById('adminList');
+  adminEl.innerHTML="";
+
+  Storage.get('listings').forEach((item,i)=>{
+    if(item.status==="pending"){
+      adminEl.innerHTML += `
+      <div class="card">
+        <h4>${item.title}</h4>
+        <span class="tag pending">Pending</span>
+        <button onclick="approve(${i})">Approve</button>
+      </div>`;
+    }
+  });
+},
+
+loadHistory(){
+  const historyEl = document.getElementById('history');
+  historyEl.innerHTML="";
+
+  Storage.get('history')
+  .filter(h=>h.user===State.currentUser.name)
+  .forEach(h=>{
+    historyEl.innerHTML += `
+    <div class="card">
+      <h4>${h.title}</h4>
+      <p>$${h.price}</p>
+      <small>${h.method}</small>
+    </div>`;
+  });
+},
+
+loadAll(){
+  this.loadMarket();
+  this.loadAdmin();
+  this.loadHistory();
+}
+
+};
+
+</script>
+
+</body>
+</html>
